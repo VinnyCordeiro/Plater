@@ -84,6 +84,7 @@ namespace Plater
 
         protected:
             void addPart(std::string filename, int quantity, std::string orientation);
+            bool fitsOnEmptyPlate(Part *part);
             std::vector<std::string> getChunks(string line);
             void readParts();
             std::string readLine();

@@ -36,7 +36,8 @@ namespace Plater
         cancel(false),
         solution(NULL),
         nbThreads(1),
-        platesInfo(false)
+        platesInfo(false),
+        hasError(false)
     {
     }
 
@@ -65,17 +66,48 @@ namespace Plater
         plateHeight = h*1000;
     }
 
+    // Searches an empty plate with the same rotations and grid as
+    // Placer::placePart. A part that fails here could never be placed, and
+    // Placer::place would add new plates forever.
+    bool Request::fitsOnEmptyPlate(Part *part)
+    {
+        Plate plate(plateWidth, plateHeight, plateDiameter, plateMode, precision);
+        PlacedPart placed;
+        placed.setPart(part);
+        int rs = ceil(M_PI*2/deltaR);
+
+        for (int r=0; r<rs; r++) {
+            placed.setRotation(r);
+            if (placed.getBmp() == NULL) {
+                continue;
+            }
+            for (float x=0; x<plate.width; x+=delta) {
+                for (float y=0; y<plate.height; y+=delta) {
+                    placed.setOffset(x, y);
+                    if (plate.canPlace(&placed)) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
     void Request::addPart(std::string filename, int quantity, string orientation)
     {
         if (!cancel && !hasError) {
             if (filename != "" && quantity != 0) {
                 _log("- Loading %s (quantity %d, orientation %s)...\n", filename.c_str(), quantity, orientation.c_str());
                 parts[filename] = new Part;
+                bool circle = (plateMode == PLATE_MODE_CIRCLE);
                 int loaded = 
-                    parts[filename]->load(filename, precision, deltaR, spacing, orientation, plateWidth, plateHeight);
+                    parts[filename]->load(filename, precision, deltaR, spacing, orientation,
+                            circle ? plateDiameter : plateWidth,
+                            circle ? plateDiameter : plateHeight);
                 quantities[filename] = quantity;
 
-                if (loaded == 0) {
+                if (loaded == 0 || !fitsOnEmptyPlate(parts[filename])) {
                     ostringstream oss;
                     oss << "Part " << filename << " is too big for the plate ";
                     oss << " (bed too small? try more angles?)";

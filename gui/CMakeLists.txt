@@ -35,7 +35,7 @@ if (NOT TARGET libplater)
   add_subdirectory(../plater plater)
 endif()
 
-add_executable(plater-gui WIN32
+add_executable(plater-gui WIN32 MACOSX_BUNDLE
   main.cpp
   mainwindow.cpp
   partslist.cpp
@@ -62,7 +62,10 @@ target_link_libraries(plater-gui PRIVATE
   OpenGL::GL
 )
 
-if(WIN32)
+# The manual plugin and library linking below is only for a static Qt
+get_target_property(QT_CORE_TYPE Qt5::Core TYPE)
+
+if(WIN32 AND QT_CORE_TYPE STREQUAL "STATIC_LIBRARY")
   # On Windows (including the MingW cross-compile) we need to link
   # some libraries manually as the transitive dependencies do not
   # include them. This function tries to find the QT library depending
@@ -124,7 +127,7 @@ if(WIN32)
   endif()
 endif()
 
-install(TARGETS plater-gui RUNTIME DESTINATION bin)
+install(TARGETS plater-gui RUNTIME DESTINATION bin BUNDLE DESTINATION .)
 if(MINGW)
   # install system DLL dependencies
   foreach(syslib

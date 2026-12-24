@@ -15,6 +15,10 @@
     #define chdir _chdir
 #else
 #include <unistd.h>
+
+#ifndef PLATER_VERSION
+#define PLATER_VERSION "dev"
+#endif
 #endif
 
 MainWindow::MainWindow(QWidget *parent) :
@@ -29,7 +33,7 @@ MainWindow::MainWindow(QWidget *parent) :
     ui->setupUi(this);
     ui->message->hide();
     ui->progressBar->hide();
-    setWindowTitle("Plater");
+    setWindowTitle("Plater " PLATER_VERSION);
 
     about = new About;
 

@@ -56,6 +56,7 @@ else()
 endif()
 
 target_include_directories(libplater PUBLIC .)
+target_compile_definitions(libplater PUBLIC PLATER_VERSION="${CMAKE_PROJECT_VERSION}")
 target_link_libraries(libplater PRIVATE Threads::Threads)
 
 add_executable(plater main.cpp plater.manifest)

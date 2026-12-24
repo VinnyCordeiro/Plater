@@ -12,12 +12,16 @@
 #include "util.h"
 #include "log.h"
 
+#ifndef PLATER_VERSION
+#define PLATER_VERSION "dev"
+#endif
+
 using namespace std;
 using namespace Plater;
 
 void help()
 {
-    cerr << "Plater v1.0 (https://github.com/RobotsWar/Plater)" << endl;
+    cerr << "Plater v" PLATER_VERSION " (https://github.com/RobotsWar/Plater)" << endl;
     cerr << "Usage: plater [options] plater.conf" << endl;
     cerr << "(Use - to read from stdin)" << endl;
     cerr << endl;
@@ -108,5 +112,5 @@ int main(int argc, char *argv[])
     }
     request.process();
 
-    return EXIT_SUCCESS;
+    return request.hasError ? EXIT_FAILURE : EXIT_SUCCESS;
 }
