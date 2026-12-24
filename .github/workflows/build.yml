@@ -1,10 +1,10 @@
 name: Build
-
+ 
 on:
   push:
   pull_request:
   workflow_dispatch:
-
+ 
 jobs:
   linux:
     runs-on: ubuntu-24.04
@@ -27,7 +27,7 @@ jobs:
         with:
           name: plater-linux
           path: plater-linux.tar.gz
-
+ 
   windows:
     runs-on: windows-2022
     defaults:
@@ -45,6 +45,7 @@ jobs:
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-qt5-base
+            mingw-w64-ucrt-x86_64-qt5-tools
       - name: Build
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -60,7 +61,7 @@ jobs:
         with:
           name: plater-windows
           path: dist/
-
+ 
   macos:
     runs-on: macos-15
     steps:
@@ -84,7 +85,7 @@ jobs:
         with:
           name: plater-macos
           path: plater-macos.tar.gz
-
+ 
   release:
     # Runs only for version tags, after all three builds have succeeded
     if: startsWith(github.ref, 'refs/tags/v')
@@ -114,3 +115,4 @@ jobs:
               --repo "$GITHUB_REPOSITORY" --title "Plater $GITHUB_REF_NAME" \
               --generate-notes --verify-tag
           fi
+ 
