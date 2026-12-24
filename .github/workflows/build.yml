@@ -37,14 +37,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: true
           install: >-
             git
-            mingw-w64-x86_64-gcc
-            mingw-w64-x86_64-cmake
-            mingw-w64-x86_64-ninja
-            mingw-w64-x86_64-qt5-base
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-qt5-base
       - name: Build
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -55,7 +55,7 @@ jobs:
           cp build/plater/plater.exe build/gui/plater-gui.exe LICENSE dist/
           windeployqt-qt5 --release --no-translations dist/plater-gui.exe
           # Copy the MinGW libraries used by the program and the Qt plugins
-          find dist -name '*.exe' -o -name '*.dll' | xargs ldd | awk '$3 ~ /^\/mingw64\// {print $3}' | sort -u | xargs -I{} cp {} dist/
+          find dist -name '*.exe' -o -name '*.dll' | xargs ldd | awk '$3 ~ /^\/ucrt64\// {print $3}' | sort -u | xargs -I{} cp {} dist/
       - uses: actions/upload-artifact@v4
         with:
           name: plater-windows
