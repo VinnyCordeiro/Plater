@@ -11,6 +11,10 @@ set_property(GLOBAL APPEND
   PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/.git/index"
 )
 
+# Qt builds default to newer C++, where std::byte clashes with the Windows "byte"
+set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
 add_subdirectory(plater)
 add_subdirectory(gui)
 
