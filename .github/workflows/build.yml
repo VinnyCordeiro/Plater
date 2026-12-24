@@ -54,7 +54,10 @@ jobs:
         run: |
           mkdir dist
           cp build/plater/plater.exe build/gui/plater-gui.exe LICENSE dist/
-          windeployqt-qt5 --release --no-translations dist/plater-gui.exe
+          # MSYS2 Qt ships without ANGLE, so windeployqt must not look for it
+          windeployqt-qt5 --release --no-translations --no-angle dist/plater-gui.exe
+          # Fail here if the Windows platform plugin is missing, or the program cannot start
+          test -f dist/platforms/qwindows.dll
           # Copy the MinGW libraries used by the program and the Qt plugins
           find dist -name '*.exe' -o -name '*.dll' | xargs ldd | awk '$3 ~ /^\/ucrt64\// {print $3}' | sort -u | xargs -I{} cp {} dist/
       - uses: actions/upload-artifact@v4
