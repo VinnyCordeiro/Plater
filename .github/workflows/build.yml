@@ -90,8 +90,11 @@ jobs:
           path: plater-macos.tar.gz
  
   release:
-    # Runs only for version tags, after all three builds have succeeded
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Runs only for version tags. Linux and Windows must succeed; the macOS
+    # package is included only if its build succeeded.
+    if: >-
+      !cancelled() && startsWith(github.ref, 'refs/tags/v') &&
+      needs.linux.result == 'success' && needs.windows.result == 'success'
     needs: [linux, windows, macos]
     runs-on: ubuntu-24.04
     permissions:
@@ -103,7 +106,9 @@ jobs:
       - name: Name the packages
         run: |
           mv artifacts/plater-linux/plater-linux.tar.gz "plater-$GITHUB_REF_NAME-linux.tar.gz"
-          mv artifacts/plater-macos/plater-macos.tar.gz "plater-$GITHUB_REF_NAME-macos.tar.gz"
+          if [ -f artifacts/plater-macos/plater-macos.tar.gz ]; then
+            mv artifacts/plater-macos/plater-macos.tar.gz "plater-$GITHUB_REF_NAME-macos.tar.gz"
+          fi
           (cd artifacts/plater-windows && zip -r "../../plater-$GITHUB_REF_NAME-windows.zip" .)
       - name: Create the release
         env:
