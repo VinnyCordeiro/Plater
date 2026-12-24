@@ -1,0 +1,86 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qtbase5-dev libqt5opengl5-dev libgl1-mesa-dev libglu1-mesa-dev
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 4
+      - name: Package
+        run: |
+          mkdir dist
+          cp build/plater/plater build/gui/plater-gui LICENSE dist/
+          tar -czf plater-linux.tar.gz -C dist .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plater-linux
+          path: plater-linux.tar.gz
+
+  windows:
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            git
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+            mingw-w64-x86_64-qt5-base
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+      - name: Package
+        run: |
+          mkdir dist
+          cp build/plater/plater.exe build/gui/plater-gui.exe LICENSE dist/
+          windeployqt-qt5 --release --no-translations dist/plater-gui.exe
+          # Copy the MinGW libraries used by the program and the Qt plugins
+          find dist -name '*.exe' -o -name '*.dll' | xargs ldd | awk '$3 ~ /^\/mingw64\// {print $3}' | sort -u | xargs -I{} cp {} dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plater-windows
+          path: dist/
+
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      # Homebrew has deprecated qt@5 and plans to disable it on 2027-05-19
+      - name: Install dependencies
+        run: brew install qt@5
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$(brew --prefix qt@5)"
+          cmake --build build --parallel 3
+      - name: Package
+        run: |
+          mkdir dist
+          cp -R build/gui/plater-gui.app dist/
+          "$(brew --prefix qt@5)/bin/macdeployqt" dist/plater-gui.app
+          codesign --force --deep --sign - dist/plater-gui.app
+          cp build/plater/plater LICENSE dist/
+          tar -czf plater-macos.tar.gz -C dist .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plater-macos
+          path: plater-macos.tar.gz
