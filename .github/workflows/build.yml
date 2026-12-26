@@ -8,14 +8,24 @@ on:
 jobs:
   linux:
     runs-on: ubuntu-24.04
+    # Building on an older distribution lets the AppImage run on more systems.
+    # A container is used because GitHub retires its 22.04 runners in April 2027.
+    container: ubuntu:22.04
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      # Containers have no FUSE, which AppImage tools otherwise need
+      APPIMAGE_EXTRACT_AND_RUN: 1
     steps:
-      - uses: actions/checkout@v4
+      # Git must be installed before the checkout, so that a real clone is made
       - name: Install dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y qtbase5-dev libqt5opengl5-dev libgl1-mesa-dev libglu1-mesa-dev
+          apt-get update
+          apt-get install -y build-essential cmake git ca-certificates wget file \
+            qtbase5-dev qt5-qmake libqt5opengl5-dev libgl1-mesa-dev libglu1-mesa-dev
+      - uses: actions/checkout@v4
       - name: Build
         run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
           cmake --build build --parallel 4
       - name: Package
@@ -23,10 +33,25 @@ jobs:
           mkdir dist
           cp build/plater/plater build/gui/plater-gui LICENSE dist/
           tar -czf plater-linux.tar.gz -C dist .
+      - name: Package AppImage
+        run: |
+          base=https://github.com/linuxdeploy
+          wget -q "$base/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage"
+          wget -q "$base/linuxdeploy-plugin-qt/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-qt-x86_64.AppImage"
+          chmod +x linuxdeploy*.AppImage
+          export QMAKE=/usr/lib/qt5/bin/qmake
+          export LDAI_OUTPUT=plater-linux-x86_64.AppImage
+          ./linuxdeploy-x86_64.AppImage --appdir AppDir \
+            --executable build/gui/plater-gui \
+            --desktop-file packaging/plater.desktop \
+            --icon-file gui/img/plater.png \
+            --plugin qt --output appimage
       - uses: actions/upload-artifact@v4
         with:
           name: plater-linux
-          path: plater-linux.tar.gz
+          path: |
+            plater-linux.tar.gz
+            plater-linux-x86_64.AppImage
 
   windows:
     runs-on: windows-2022
@@ -79,6 +104,7 @@ jobs:
       - name: Name the packages
         run: |
           mv artifacts/plater-linux/plater-linux.tar.gz "plater-$GITHUB_REF_NAME-linux.tar.gz"
+          mv artifacts/plater-linux/plater-linux-x86_64.AppImage "plater-$GITHUB_REF_NAME-linux-x86_64.AppImage"
           (cd artifacts/plater-windows && zip -r "../../plater-$GITHUB_REF_NAME-windows.zip" .)
       - name: Create the release
         env:
