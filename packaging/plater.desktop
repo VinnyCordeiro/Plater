@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Plater
+Comment=3D printer part placer and plate generator
+Exec=plater-gui
+Icon=plater
+Categories=Graphics;
+Terminal=false
