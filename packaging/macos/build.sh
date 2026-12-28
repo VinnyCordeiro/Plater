@@ -50,8 +50,7 @@ mamba=$work/bin/micromamba
     -DCMAKE_PREFIX_PATH="$work/qt-mac" \
     -DCMAKE_FIND_ROOT_PATH="$work/qt-mac" \
     -DCMAKE_PROJECT_INCLUDE_BEFORE="$root/packaging/macos/qt-host-tools.cmake" \
-    -DQT_HOST_BINS="$work/qt-host/bin" \
-    -DCMAKE_CXX_FLAGS="-I$root/packaging/macos/glu"
+    -DQT_HOST_BINS="$work/qt-host/bin"
 cmake --build "$work/build" --parallel "$(nproc)"
 
 # 4. Bundle, sign (ad hoc, which Apple Silicon requires) and pack
