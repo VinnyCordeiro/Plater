@@ -1,6 +1,7 @@
 #ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
+#include <QCheckBox>
 #include <QThread>
 #include <QTimer>
 #include <QMainWindow>
@@ -41,6 +42,9 @@ public:
     float getPlateDiameter();
     float getPlateWidth();
     float getPlateHeight();
+    // Copies the plate and precision settings into a request
+    void applyPlateSettings(Plater::Request &request);
+    bool partFits(const std::string &filename, const std::string &orientation);
 
 public slots:
     void on_worker_end();
@@ -82,6 +86,7 @@ private:
     QStringList stls;
     QString workingDirectory;
     QTimer *timer;
+    QCheckBox *checkFit;
 };
 
 #endif // MAINWINDOW_H

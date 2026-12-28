@@ -37,7 +37,10 @@ namespace Plater
         solution(NULL),
         nbThreads(1),
         platesInfo(false),
-        hasError(false)
+        hasError(false),
+        saving(false),
+        saveDone(0),
+        saveTotal(0)
     {
     }
 
@@ -94,20 +97,26 @@ namespace Plater
         return false;
     }
 
+    bool Request::loadPart(Part *part, const std::string &filename, const std::string &orientation)
+    {
+        bool circle = (plateMode == PLATE_MODE_CIRCLE);
+        int loaded = part->load(filename, precision, deltaR, spacing, orientation,
+                circle ? plateDiameter : plateWidth,
+                circle ? plateDiameter : plateHeight);
+
+        return loaded > 0 && fitsOnEmptyPlate(part);
+    }
+
     void Request::addPart(std::string filename, int quantity, string orientation)
     {
         if (!cancel && !hasError) {
             if (filename != "" && quantity != 0) {
                 _log("- Loading %s (quantity %d, orientation %s)...\n", filename.c_str(), quantity, orientation.c_str());
                 parts[filename] = new Part;
-                bool circle = (plateMode == PLATE_MODE_CIRCLE);
-                int loaded = 
-                    parts[filename]->load(filename, precision, deltaR, spacing, orientation,
-                            circle ? plateDiameter : plateWidth,
-                            circle ? plateDiameter : plateHeight);
+                bool fits = loadPart(parts[filename], filename, orientation);
                 quantities[filename] = quantity;
 
-                if (loaded == 0 || !fitsOnEmptyPlate(parts[filename])) {
+                if (!fits) {
                     ostringstream oss;
                     oss << "Part " << filename << " is too big for the plate ";
                     oss << " (bed too small? try more angles?)";
@@ -209,7 +218,9 @@ namespace Plater
         ifstream ifile(getBasename(filename));
 
         if (!ifile) {
-            cerr << "! Can't open configuration file " << filename << endl;
+            hasError = true;
+            error = "Can't open configuration file " + filename;
+            cerr << "! " << error << endl;
         } else {
             cerr << "* Reading from " << filename << endl;
             stream = &ifile;
@@ -226,10 +237,11 @@ namespace Plater
     
     void Request::writeSTL(Plate *plate, const char *filename)
     {
-        Model model = plate->createModel();
+        auto step = [this]() { saveDone++; };
+        Model model = plate->createModel(step);
 
         try {
-            saveModelToFileBinary(filename, &model);
+            saveModelToFileBinary(filename, &model, step);
         } catch (string error_) {
             hasError = true;
             error = error_;
@@ -296,6 +308,15 @@ namespace Plater
 
         // Exporting each file
         char *buffer = new char[pattern.size()+64];
+        saveDone = 0;
+        int total = 0;
+        for (int i=0; i<solution->countPlates(); i++) {
+            total += 2*solution->getPlate(i)->countParts();
+        }
+        saveTotal = total;
+        saving = true;
+
+        int expected = 0;
         for (int i=0; i<solution->countPlates(); i++) {
             Plate *plate = solution->getPlate(i);
             int plateNumber = i+1;
@@ -311,12 +332,17 @@ namespace Plater
                     writePpm(plate, buffer);
                     break;
             }
+
+            expected += 2*plate->countParts();
+            saveDone = expected;
         }
         delete[] buffer;
     }
 
     void Request::process()
     {
+        saving = false;
+
         if (solution != NULL) {
             Solution *toDelete = solution;
             solution = NULL;
@@ -359,6 +385,11 @@ namespace Plater
 
                 bool stop = false;
                 std::set<Placer*> workers;
+
+                // With no threads, no placer would ever start
+                if (nbThreads == 0) {
+                    nbThreads = 1;
+                }
 
                 while (placers.size() || workers.size()) {
                     while (placers.size() && workers.size() < nbThreads) {
@@ -404,8 +435,9 @@ namespace Plater
                     _log("* Solution\n");
                     _log("- Plates: %d\n", solution->countPlates());
                     _log("- Score: %g\n", solution->score());
-                    writeFiles(solution);
                     plates = solution->countPlates();
+                    writeFiles(solution);
+                    saving = false;
                 }
             }
         }

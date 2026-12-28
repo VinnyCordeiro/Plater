@@ -11,6 +11,7 @@
 #include "Request.h"
 #include "util.h"
 #include "log.h"
+#include <algorithm>
 
 #ifndef PLATER_VERSION
 #define PLATER_VERSION "dev"
@@ -92,7 +93,7 @@ int main(int argc, char *argv[])
                 request.plateDiameter = atof(optarg)*1000;
                 break;
             case 't':
-                request.nbThreads = atoi(optarg);
+                request.nbThreads = std::max(1, atoi(optarg));
                 break;
             case 'c':
                 request.platesInfo = true;

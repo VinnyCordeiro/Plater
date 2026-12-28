@@ -2,6 +2,19 @@
 
 Modified from [Rhoban/Plater](https://github.com/Rhoban/Plater) (CC BY-NC 3.0).
 
+## 1.1.2 - 2026-12-25
+
+- Fixed: the program hung when the number of threads was zero or not a number. It now uses one thread.
+- Fixed: the program logo was missing unless started from the source folder, and the About window cut off text.
+- Added: a "Third-party licenses" button in the About window, where the notices are shipped.
+- Fixed: on Windows, the program crashed on file paths with accented or other non-English characters.
+- Fixed: a part file that can't be opened now shows an error instead of closing the program.
+- Fixed: the 3D preview could use plate values before they were set.
+- Added: optional warning, when opening a part, that it doesn't fit on the plate (off by default).
+- Added: progress of saving the plates, in blue, on the progress bar.
+- Added: third-party license notices in the Windows package and the release notes.
+- Added: AppImage package for Linux.
+
 ## 1.1.1 - 2026-12-23
 
 - Fixed: the program looped forever when a part fitted the bounding square of a circular plate but not the circle. It now reports the part as too big.

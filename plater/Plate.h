@@ -1,6 +1,7 @@
 #ifndef _PLATER_PLATE_H
 #define _PLATER_PLATE_H
 
+#include <functional>
 #include "Part.h"
 #include "PlacedPart.h"
 
@@ -18,7 +19,7 @@ namespace Plater
             void place(PlacedPart *placedPart);
             bool canPlace(PlacedPart *placedPart);
             int countParts();
-            Model createModel();
+            Model createModel(const std::function<void()> &onPart = nullptr);
 
             float width, height;
             float diameter;

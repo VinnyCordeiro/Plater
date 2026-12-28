@@ -1,0 +1,5 @@
+// CMake ignores .manifest sources with MinGW, so embed the manifest as a
+// resource. It makes file paths UTF-8 (Windows 10 1903 or later).
+#ifdef __MINGW32__
+1 24 "plater.manifest"
+#endif

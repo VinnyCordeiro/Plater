@@ -2,6 +2,8 @@
 #define WIZARD_H
 
 #include <QDialog>
+#include <QLabel>
+#include <functional>
 #include <stl/StlFactory.h>
 #include "viewer.h"
 
@@ -23,6 +25,11 @@ public:
     int getQuantity();
     void setPlateDimension(float width, float height);
     void setCircularPlateDiameter(float diameter);
+
+    // Why the file couldn't be loaded, empty if it was
+    QString loadError() const;
+    // Enables the "doesn't fit" warning; check() takes the orientation
+    void setFitCheck(std::function<bool(const std::string &)> check);
     
 private slots:
     void on_front_clicked();
@@ -38,6 +45,11 @@ private:
     Ui::Wizard *ui;
     Model model;
     Viewer *viewer;
+    QString error;
+    std::function<bool(const std::string &)> fitCheck;
+    QLabel *fitWarning;
+
+    void updateFitWarning();
 };
 
 #endif // WIZARD_H

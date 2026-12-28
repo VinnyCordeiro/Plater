@@ -29,12 +29,15 @@ namespace Plater
         }
     }
             
-    Model Plate::createModel()
+    Model Plate::createModel(const std::function<void()> &onPart)
     {
         Model model;
 
         for (auto part : parts) {
             model.merge(part->createModel());
+            if (onPart) {
+                onPart();
+            }
         }
 
         return model.center();

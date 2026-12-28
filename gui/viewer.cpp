@@ -11,6 +11,14 @@ Viewer::Viewer(int framesPerSecond, QWidget *parent, char *name)
     : QGLWidget(parent)
 {
     alpha = 0;
+    // The preview may paint before every value has been set
+    model = NULL;
+    circular = false;
+    plateWidth = plateHeight = 150;
+    plateDiameter = 150;
+    autorotate = true;
+    radius = 1;
+    beta = 0;
     pressed = false;
     t = 0.0;
     framesPerSecond = 30;

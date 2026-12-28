@@ -1,6 +1,7 @@
 #ifndef _PLATER_REQUEST_H
 #define _PLATER_REQUEST_H
 
+#include <atomic>
 #include <map>
 #include <sstream>
 #include <iostream>
@@ -33,6 +34,10 @@ namespace Plater
             void readFromFile(std::string filename);
             void readPartsFromString(std::string parts);
             void process();
+
+            // Loads a part and tells if it fits on an empty plate, in one of
+            // the allowed rotations. Throws a string if it can't be read.
+            bool loadPart(Part *part, const std::string &filename, const std::string &orientation);
 
             // Plate mode (rectangular or circular)
             int plateMode;
@@ -71,6 +76,10 @@ namespace Plater
             // Number of plates
             int plates;
             std::vector<std::string> generatedFiles;
+
+            // Progress of saving the plates, read by the GUI thread
+            std::atomic<bool> saving;
+            std::atomic<int> saveDone, saveTotal;
 
             // Stats & solution
             int placersCount, placerCurrent;

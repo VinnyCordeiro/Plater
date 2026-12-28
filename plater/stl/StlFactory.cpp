@@ -115,7 +115,8 @@ Model loadModelSTL_ascii(const char* filename)
     return m;
 }
 
-void saveModelToFileBinary(const char *filename, Model *model)
+void saveModelToFileBinary(const char *filename, Model *model,
+        const std::function<void()> &onVolume)
 {
     ofstream ofile(filename,ios::binary);
 
@@ -152,6 +153,9 @@ void saveModelToFileBinary(const char *filename, Model *model)
             }
             uint16_t flags = 0;
             ofile.write((char*)&flags, sizeof(uint16_t));
+        }
+        if (onVolume) {
+            onVolume();
         }
     }
 

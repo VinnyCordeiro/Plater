@@ -8,11 +8,12 @@ Wizard::Wizard(QString stl_, QWidget *parent) :
     QDialog(parent),
     ui(new Ui::Wizard),
     viewer(NULL),
-    stl(stl_)
+    stl(stl_),
+    fitWarning(NULL)
 {
     ui->setupUi(this);
     setWindowTitle(QString("Importing %1").arg(stl));
-    setWindowIcon(QIcon("img/plater.png"));
+    setWindowIcon(QIcon(":/icon/img/plater.png"));
     ui->grid->setColumnStretch(0, 1);
 
     setOrientation("bottom");
@@ -30,7 +31,12 @@ void Wizard::setOrientation(string orientation_)
 {
     orientation = orientation_;
 
-    model = loadModelFromFile(stl.toUtf8().data());
+    try {
+        model = loadModelFromFile(stl.toUtf8().data());
+    } catch (const std::string &message) {
+        error = QString::fromStdString(message);
+        return;
+    }
     model = model.putFaceOnPlate(orientation);
     model = model.center();
 
@@ -44,6 +50,34 @@ void Wizard::setOrientation(string orientation_)
     viewer->show();
     ui->zone->update();
     ui->grid->update();
+    updateFitWarning();
+}
+
+QString Wizard::loadError() const
+{
+    return error;
+}
+
+void Wizard::setFitCheck(std::function<bool(const std::string &)> check)
+{
+    fitCheck = check;
+    updateFitWarning();
+}
+
+void Wizard::updateFitWarning()
+{
+    if (!fitCheck) {
+        return;
+    }
+    if (fitWarning == NULL) {
+        fitWarning = new QLabel("<font color=\"red\">This part doesn't fit on the plate "
+                "this way up. Try another side.</font>");
+        fitWarning->setWordWrap(true);
+        // Only as tall as its text, so the preview keeps the space
+        fitWarning->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
+        ui->zone->addWidget(fitWarning);
+    }
+    fitWarning->setVisible(!fitCheck(orientation));
 }
 
 void Wizard::setPlateDimension(float width, float height)

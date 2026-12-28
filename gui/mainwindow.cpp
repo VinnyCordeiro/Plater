@@ -45,6 +45,9 @@ MainWindow::MainWindow(QWidget *parent) :
     timer->start(250);
     updatePlateEnable();
 
+    checkFit = new QCheckBox("Warn about parts that don't fit when opening them");
+    ui->settings->addWidget(checkFit);
+
     ui->nbThreads->setText(QString("%1").arg(QThread::idealThreadCount()));
 
     ui->randomIterations->setEnabled(false);
@@ -107,6 +110,7 @@ void MainWindow::enableAll(bool enable)
     ui->circularPlate->setEnabled(enable);
     ui->diameter->setEnabled(enable);
     ui->nbThreads->setEnabled(enable);
+    checkFit->setEnabled(enable);
 
     if (enable) {
         updatePlateEnable();
@@ -155,6 +159,13 @@ void MainWindow::wizardNext()
         }
 
         wizard = new Wizard(stl);
+        if (!wizard->loadError().isEmpty()) {
+            QMessageBox::warning(this, "Can't open part", wizard->loadError());
+            delete wizard;
+            wizard = NULL;
+            wizardNext();
+            return;
+        }
         connect(wizard, SIGNAL(accepted()), this, SLOT(on_wizard_accept()));
         wizard->show();
         wizard->restoreGeometry(geometry);
@@ -163,6 +174,13 @@ void MainWindow::wizardNext()
             wizard->setCircularPlateDiameter(getPlateDiameter());
         } else {
             wizard->setPlateDimension(getPlateWidth(), getPlateHeight());
+        }
+
+        if (checkFit->isChecked()) {
+            std::string file = stl.toStdString();
+            wizard->setFitCheck([this, file](const std::string &orientation) {
+                return partFits(file, orientation);
+            });
         }
     }
 }
@@ -194,6 +212,39 @@ float MainWindow::getPlateHeight()
     return ui->plateHeight->text().toFloat();
 }
 
+void MainWindow::applyPlateSettings(Plater::Request &request)
+{
+    if (isCircular()) {
+        request.setPlateSize(getPlateDiameter(), getPlateDiameter());
+        request.plateMode = PLATE_MODE_CIRCLE;
+    } else {
+        request.setPlateSize(getPlateWidth(), getPlateHeight());
+        request.plateMode = PLATE_MODE_RECTANGLE;
+    }
+    request.plateDiameter = getPlateDiameter()*1000;
+    request.spacing = ui->spacing->text().toFloat()*1000;
+    request.precision = ui->precision->text().toFloat()*1000;
+    request.delta = ui->bruteForceSpacing->text().toFloat()*1000;
+    request.deltaR = DEG2RAD(ui->bruteForceAngle->text().toFloat());
+}
+
+bool MainWindow::partFits(const std::string &filename, const std::string &orientation)
+{
+    Plater::Request request;
+    applyPlateSettings(request);
+    // With invalid settings there is nothing meaningful to check
+    if (request.precision <= 0 || request.delta <= 0 || request.deltaR <= 0) {
+        return true;
+    }
+
+    Plater::Part part;
+    try {
+        return request.loadPart(&part, filename, orientation);
+    } catch (const std::string &) {
+        return true;
+    }
+}
+
 void MainWindow::on_outputDirectoryButton_clicked()
 {
     ui->outputDirectory->setText(QFileDialog::getExistingDirectory());
@@ -204,22 +255,11 @@ void MainWindow::on_runButton_clicked()
     if (enabled) {
         enableAll(false);
         increaseVerboseLevel();
-        if (isCircular()) {
-            worker.request.setPlateSize(getPlateDiameter(), getPlateDiameter());
-            worker.request.plateMode = PLATE_MODE_CIRCLE;
-        } else {
-            worker.request.setPlateSize(getPlateWidth(), getPlateHeight());
-            worker.request.plateMode = PLATE_MODE_RECTANGLE;
-        }
+        applyPlateSettings(worker.request);
         worker.request.pattern = ui->outputDirectory->text().toStdString() + "/plate_%03d";
-        worker.request.spacing = ui->spacing->text().toFloat()*1000;
-        worker.request.precision = ui->precision->text().toFloat()*1000;
         worker.request.randomIterations = ui->randomIterations->text().toInt();
-        worker.request.delta = ui->bruteForceSpacing->text().toFloat()*1000;
-        worker.request.deltaR = DEG2RAD(ui->bruteForceAngle->text().toFloat());
         worker.parts = ui->parts->toPlainText().toStdString();
-        worker.request.plateDiameter = ui->diameter->text().toFloat()*1000;
-        worker.request.nbThreads = ui->nbThreads->text().toInt();
+        worker.request.nbThreads = qMax(1, ui->nbThreads->text().toInt());
 
         if (ui->singleSort->isChecked()) {
             worker.request.sortMode = REQUEST_SINGLE_SORT;
@@ -236,6 +276,8 @@ void MainWindow::on_runButton_clicked()
         worker.request.platesInfo = ui->outputCsv->isChecked();
 
         showSuccess("Working...");
+        ui->progressBar->setStyleSheet("");
+        ui->progressBar->setValue(0);
         worker.start();
     } else {
         worker.request.cancel = true;
@@ -344,7 +386,18 @@ void MainWindow::on_clearButton_clicked()
 
 void MainWindow::timeOutSlot()
 {
-    if (worker.working) {
+    if (worker.working && worker.request.saving) {
+        ostringstream oss;
+        oss << "Current solution: " << worker.request.plates << " plates (saving plates)";
+        showMessage(oss.str());
+        ui->progressBar->setStyleSheet(
+                "QProgressBar { border: 1px solid #999; border-radius: 2px; text-align: center; }"
+                "QProgressBar::chunk { background-color: #3d8ee8; }");
+        int total = worker.request.saveTotal;
+        ui->progressBar->show();
+        ui->progressBar->setValue(total > 0 ? 100*worker.request.saveDone/total : 0);
+    } else if (worker.working) {
+        ui->progressBar->setStyleSheet("");
         if (worker.request.solution != NULL) {
             ostringstream oss;
             oss << "Current solution: " << worker.request.solution->countPlates() << " plates";
@@ -413,6 +466,7 @@ void MainWindow::on_actionSave_configuration_triggered()
     json["sortMode"] = ui->singleSort->isChecked() ? "single" : "multiple";
     json["randomIterations"] = ui->randomIterations->text();
     json["outputType"] = ui->stlRadio->isChecked() ? "stl" : "csv";
+    json["checkFitOnOpen"] = checkFit->isChecked() ? "yes" : "no";
     json["outputPlatesCsv"] = ui->outputCsv->isChecked() ? "yes" : "no";
 
     QJsonDocument doc(json);
@@ -473,6 +527,9 @@ void MainWindow::on_actionLoad_configuration_triggered()
                 } else {
                     ui->ppmRadio->setChecked(true);
                 }
+            }
+            if (json.contains("checkFitOnOpen")) {
+                checkFit->setChecked(json["checkFitOnOpen"].toString() == "yes");
             }
             if (json.contains("outputPlatesCsv")) {
                 ui->outputCsv->setChecked(json["outputPlatesCsv"].toString() == "yes");

@@ -60,6 +60,9 @@ target_compile_definitions(libplater PUBLIC PLATER_VERSION="${CMAKE_PROJECT_VERS
 target_link_libraries(libplater PRIVATE Threads::Threads)
 
 add_executable(plater main.cpp plater.manifest)
+if(WIN32)
+  target_sources(plater PRIVATE plater.rc)
+endif()
 if(MSVC)
   target_compile_options(plater PRIVATE /wd4244)
 endif()
