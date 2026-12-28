@@ -85,6 +85,8 @@ jobs:
           test -f dist/platforms/qwindows.dll
           # Copy the MinGW libraries used by the program and the Qt plugins
           find dist -name '*.exe' -o -name '*.dll' | xargs ldd | awk '$3 ~ /^\/ucrt64\// {print $3}' | sort -u | xargs -I{} cp {} dist/
+          # tr removes the CRLF line endings that a Windows checkout may add
+          tr -d '\r' < packaging/windows-notices.sh | bash -s -- dist
       - uses: actions/upload-artifact@v4
         with:
           name: plater-windows
@@ -119,3 +121,11 @@ jobs:
               --repo "$GITHUB_REPOSITORY" --title "Plater $GITHUB_REF_NAME" \
               --generate-notes --verify-tag
           fi
+
+          note='The Windows package includes Qt (LGPLv3) and other third-party libraries. See THIRD_PARTY_NOTICES.txt and the licenses folder inside the zip.'
+          body=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json body --jq .body)
+          case "$body" in
+            *THIRD_PARTY_NOTICES*) ;;
+            *) gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+                 --notes "$body"$'\n\n'"$note" ;;
+          esac
