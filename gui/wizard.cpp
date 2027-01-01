@@ -1,4 +1,5 @@
 #include <sstream>
+#include <QPushButton>
 #include "wizard.h"
 #include "ui_wizard.h"
 #include "viewer.h"
@@ -9,7 +10,8 @@ Wizard::Wizard(QString stl_, QWidget *parent) :
     ui(new Ui::Wizard),
     viewer(NULL),
     stl(stl_),
-    fitWarning(NULL)
+    fitWarning(NULL),
+    skipped(false)
 {
     ui->setupUi(this);
     setWindowTitle(QString("Importing %1").arg(stl));
@@ -77,7 +79,14 @@ void Wizard::updateFitWarning()
         fitWarning->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
         ui->zone->addWidget(fitWarning);
     }
-    fitWarning->setVisible(!fitCheck(orientation));
+    skipped = !fitCheck(orientation);
+    fitWarning->setVisible(skipped);
+    ui->buttonBox->button(QDialogButtonBox::Ok)->setText(skipped ? "Skip" : "OK");
+}
+
+bool Wizard::isSkipped() const
+{
+    return skipped;
 }
 
 void Wizard::setPlateDimension(float width, float height)

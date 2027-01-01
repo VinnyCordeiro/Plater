@@ -9,6 +9,10 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QJsonDocument>
+#include <QDir>
+#include <QFileInfo>
+#include <QSaveFile>
+#include <QStandardPaths>
 
 #if defined(_WIN32) || defined(_WIN64)
     #include <direct.h>
@@ -25,6 +29,7 @@ MainWindow::MainWindow(QWidget *parent) :
     QMainWindow(parent),
     ui(new Ui::MainWindow),
     enabled(true),
+    errorShown(false),
     worker(),
     wizard(NULL),
     platesViewer(NULL)
@@ -32,6 +37,9 @@ MainWindow::MainWindow(QWidget *parent) :
     workingDirectory = "";
     ui->setupUi(this);
     ui->message->hide();
+    ui->message->setWordWrap(true);
+    // The text never dictates the width of the window
+    ui->message->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     ui->progressBar->hide();
     setWindowTitle("Plater " PLATER_VERSION);
 
@@ -49,6 +57,16 @@ MainWindow::MainWindow(QWidget *parent) :
     ui->settings->addWidget(checkFit);
 
     ui->nbThreads->setText(QString("%1").arg(QThread::idealThreadCount()));
+
+    connect(ui->parts, &QTextEdit::textChanged, this, [this]() { clearError(); });
+    foreach (QLineEdit *edit, findChildren<QLineEdit*>()) {
+        connect(edit, &QLineEdit::textChanged, this, [this]() { clearError(); });
+    }
+    foreach (QAbstractButton *button, findChildren<QAbstractButton*>()) {
+        if (button->isCheckable()) {
+            connect(button, &QAbstractButton::toggled, this, [this]() { clearError(); });
+        }
+    }
 
     ui->randomIterations->setEnabled(false);
 
@@ -106,7 +124,7 @@ void MainWindow::enableAll(bool enable)
     ui->spacing->setEnabled(enable);
     ui->bruteForceSpacing->setEnabled(enable);
     ui->bruteForceAngle->setEnabled(enable);
-    ui->randomIterations->setEnabled(enable);
+    ui->randomIterations->setEnabled(enable && ui->multipleSort->isChecked());
     ui->circularPlate->setEnabled(enable);
     ui->diameter->setEnabled(enable);
     ui->nbThreads->setEnabled(enable);
@@ -120,24 +138,49 @@ void MainWindow::enableAll(bool enable)
     }
 }
 
+// The same style on every theme, so that only the color tells the stages apart
+static QString progressStyle(const char *color)
+{
+    return QString("QProgressBar { border: 1px solid #999; border-radius: 2px;"
+            " text-align: center; } QProgressBar::chunk { background-color: %1; }").arg(color);
+}
+
+// Lets long paths, which have no spaces, wrap after each separator
+static QString breakable(QString text)
+{
+    return text.replace("/", QString("/") + QChar(0x200B))
+               .replace("\\", QString("\\") + QChar(0x200B));
+}
+
 void MainWindow::showError(string error)
 {
-    error = "<font color=\"red\">" + error + "</font";
-    ui->message->setText(QString::fromStdString(error));
+    QString text = breakable(QString::fromStdString(error));
+    ui->message->setText("<font color=\"red\">" + text + "</font>");
     ui->message->show();
+    errorShown = true;
 }
 
 void MainWindow::showSuccess(string success)
 {
-    success = "<font color=\"green\"> " + success + "</font";
+    success = "<font color=\"green\"> " + success + "</font>";
+    errorShown = false;
     ui->message->setText(QString::fromStdString(success));
     ui->message->show();
 }
 
 void MainWindow::showMessage(string msg)
 {
+    errorShown = false;
     ui->message->setText(QString::fromStdString(msg));
     ui->message->show();
+}
+
+void MainWindow::clearError()
+{
+    if (errorShown && !worker.working) {
+        ui->message->hide();
+        errorShown = false;
+    }
 }
 
 void MainWindow::wizardNext()
@@ -188,6 +231,7 @@ void MainWindow::wizardNext()
 // Add all parts from the list by invoking wizardNext() for each file.
 void MainWindow::addParts(QStringList stls)
 {
+    clearError();
     this->stls = stls;
     wizardNext();
 }
@@ -276,7 +320,7 @@ void MainWindow::on_runButton_clicked()
         worker.request.platesInfo = ui->outputCsv->isChecked();
 
         showSuccess("Working...");
-        ui->progressBar->setStyleSheet("");
+        ui->progressBar->setStyleSheet(progressStyle("#4caf50"));
         ui->progressBar->setValue(0);
         worker.start();
     } else {
@@ -287,6 +331,9 @@ void MainWindow::on_runButton_clicked()
 void MainWindow::on_partBrowse_clicked()
 {
     stls = QFileDialog::getOpenFileNames(this, "Select a part", workingDirectory, "*.stl *.STL");
+    if (!stls.isEmpty()) {
+        clearError();
+    }
     wizardNext();
 }
 
@@ -331,7 +378,7 @@ void MainWindow::on_wizard_accept()
     QString parts = ui->parts->toPlainText();
     wizard->close();
 
-    if (wizard->getQuantity() > 0) {
+    if (!wizard->isSkipped() && wizard->getQuantity() > 0) {
         QString part = wizard->getPartFilename();
         QString partOptions = wizard->getPartOptions();
         string directory = getDirectory(part.toStdString());
@@ -390,14 +437,12 @@ void MainWindow::timeOutSlot()
         ostringstream oss;
         oss << "Current solution: " << worker.request.plates << " plates (saving plates)";
         showMessage(oss.str());
-        ui->progressBar->setStyleSheet(
-                "QProgressBar { border: 1px solid #999; border-radius: 2px; text-align: center; }"
-                "QProgressBar::chunk { background-color: #3d8ee8; }");
+        ui->progressBar->setStyleSheet(progressStyle("#3d8ee8"));
         int total = worker.request.saveTotal;
         ui->progressBar->show();
         ui->progressBar->setValue(total > 0 ? 100*worker.request.saveDone/total : 0);
     } else if (worker.working) {
-        ui->progressBar->setStyleSheet("");
+        ui->progressBar->setStyleSheet(progressStyle("#4caf50"));
         if (worker.request.solution != NULL) {
             ostringstream oss;
             oss << "Current solution: " << worker.request.solution->countPlates() << " plates";
@@ -446,6 +491,13 @@ void MainWindow::on_multipleSort_clicked()
     ui->randomIterations->setEnabled(true);
 }
 
+// config.json in the user's settings folder, which is always writable
+static QString configurationFile()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation)
+        + "/config.json";
+}
+
 void MainWindow::on_actionSave_configuration_triggered()
 {
     QJsonObject json;
@@ -470,16 +522,28 @@ void MainWindow::on_actionSave_configuration_triggered()
     json["outputPlatesCsv"] = ui->outputCsv->isChecked() ? "yes" : "no";
 
     QJsonDocument doc(json);
-    QFile file("config.json");
-    file.open(QIODevice::WriteOnly);
-    file.write(doc.toJson(QJsonDocument::Indented));
-    file.close();
+    QString filename = configurationFile();
+    QDir().mkpath(QFileInfo(filename).absolutePath());
+    QByteArray data = doc.toJson(QJsonDocument::Indented);
+    QSaveFile file(filename);
+    if (file.open(QIODevice::WriteOnly) && file.write(data) == data.size() && file.commit()) {
+        showSuccess(("Configuration saved to " + breakable(filename)).toStdString());
+    } else {
+        QMessageBox::warning(this, "Can't save the configuration",
+                "Can't write " + filename + ": " + file.errorString());
+    }
 }
 
 void MainWindow::on_actionLoad_configuration_triggered()
 {
-    if (QFile::exists("config.json")) {
-        QFile file("config.json");
+    // Older versions saved config.json in the folder the program started in
+    QString filename = configurationFile();
+    if (!QFile::exists(filename)) {
+        filename = "config.json";
+    }
+
+    if (QFile::exists(filename)) {
+        QFile file(filename);
         file.open(QIODevice::ReadOnly);
         QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
         if (doc.isObject())  {

@@ -11,6 +11,7 @@ import os
 import plistlib
 import re
 import shutil
+import struct
 import subprocess
 import sys
 
@@ -44,9 +45,17 @@ plist.update({
     "CFBundleVersion": version,
     "LSMinimumSystemVersion": "11.0",
     "NSHighResolutionCapable": True,
+    "CFBundleIconFile": "plater.icns",
 })
 with open(plist_file, "wb") as f:
     plistlib.dump(plist, f)
+
+# The macOS icon file: an ICNS container holding the 128 x 128 logo ("ic07")
+with open("gui/img/plater.png", "rb") as f:
+    png = f.read()
+with open(os.path.join(resources, "plater.icns"), "wb") as f:
+    f.write(b"icns" + struct.pack(">I", 16 + len(png)))
+    f.write(b"ic07" + struct.pack(">I", 8 + len(png)) + png)
 
 # Use the same libc++ as Qt, and look for libraries inside the bundle
 run("llvm-install-name-tool", "-change", "/usr/lib/libc++.1.dylib",

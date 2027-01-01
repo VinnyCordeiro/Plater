@@ -120,7 +120,9 @@ void Viewer::paintGL()
     GLfloat mat_spe_diff[] = { 0.2, 0.2, 0.2, 1.0 };
 
     if (model) {
-        resizeGL(size().width(), size().height());
+        // glViewport needs physical pixels, which differ from size() on Retina
+        // and scaled screens
+        resizeGL(qRound(width()*devicePixelRatioF()), qRound(height()*devicePixelRatioF()));
     }
 
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);

@@ -3,6 +3,7 @@
 #include <QFile>
 #include <QFontDatabase>
 #include <QIcon>
+#include <QLabel>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QUrl>
@@ -47,6 +48,19 @@ About::About(QWidget *parent) :
     ui->setupUi(this);
     setWindowTitle("About Plater");
     setWindowIcon(QIcon(":/icon/img/plater.png"));
+    // Open the links in the web browser when clicked
+    foreach (QLabel *label, findChildren<QLabel*>()) {
+        label->setOpenExternalLinks(true);
+    }
+
+    // The dark blue of the links is unreadable on a dark background
+    if (palette().color(QPalette::Window).lightness() < 128) {
+        foreach (QLabel *label, findChildren<QLabel*>()) {
+            QString text = label->text();
+            label->setText(text.replace("color:#0000ff", "color:#8ab4f8"));
+        }
+    }
+
     // Size to the contents, so that no text is cut off with any system font
     layout()->setSizeConstraint(QLayout::SetFixedSize);
     QImage img(":/icon/img/plater.png");

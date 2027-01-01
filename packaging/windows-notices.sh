@@ -42,7 +42,7 @@ for package in $(printf '%s' "$packages" | sort -u); do
     {
         echo
         echo "$short $version"
-        echo "  License: $(field "$package" Licenses)"
+        echo "  License: $(field "$package" Licenses | sed 's/spdx://g')"
         echo "  Project: $(field "$package" URL)"
         echo "  Source:  https://repo.msys2.org/mingw/sources/${base:-$package}-$version.src.tar.zst"
     } >> "$out"

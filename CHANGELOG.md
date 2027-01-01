@@ -2,6 +2,20 @@
 
 Modified from [Rhoban/Plater](https://github.com/Rhoban/Plater) (CC BY-NC 3.0).
 
+## 1.1.3 - 2026-12-30
+
+- Fixed: the 3D preview filled only part of its area on Retina and scaled screens.
+- Fixed: "Save config.json" could fail without any message. Settings are now saved in the user's settings folder.
+- Fixed: a long error message widened the window, and an old error stayed after the parts or settings changed.
+- Fixed: "Random iterations" was enabled again after a run; "Previous" was misspelled.
+- Fixed: links were hard to read on dark themes.
+- Fixed: the degree symbol was garbled in the Windows command line help.
+- Changed: a part that doesn't fit is skipped, with a "Skip" button, when the warning option is on.
+- Changed: the progress bar is green while arranging and blue while saving.
+- Fixed: missing program icon on macOS and in the Linux .tar.gz. On Wayland, Plater now runs through XWayland.
+- Changed: About window title line and Rhoban link; the fork link is on its own line.
+- Changed: About window and command line links; release file names; "spdx:" removed from Windows license names.
+
 ## 1.1.2 - 2026-12-27
 
 - Fixed: the program hung when the number of threads was zero or not a number. It now uses one thread.

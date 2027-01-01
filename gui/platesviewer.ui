@@ -24,7 +24,7 @@
        <item>
         <widget class="QPushButton" name="prevButton">
          <property name="text">
-          <string>« Previons (P)</string>
+          <string>« Previous (P)</string>
          </property>
         </widget>
        </item>

@@ -45,6 +45,8 @@ public:
     // Copies the plate and precision settings into a request
     void applyPlateSettings(Plater::Request &request);
     bool partFits(const std::string &filename, const std::string &orientation);
+    // Hides the error message, if one is shown
+    void clearError();
 
 public slots:
     void on_worker_end();
@@ -87,6 +89,7 @@ private:
     QString workingDirectory;
     QTimer *timer;
     QCheckBox *checkFit;
+    bool errorShown;
 };
 
 #endif // MAINWINDOW_H

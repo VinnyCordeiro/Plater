@@ -23,6 +23,8 @@ public:
     QString getPartOptions();
 
     int getQuantity();
+    // True if the part doesn't fit: the OK button then reads "Skip"
+    bool isSkipped() const;
     void setPlateDimension(float width, float height);
     void setCircularPlateDiameter(float diameter);
 
@@ -48,6 +50,7 @@ private:
     QString error;
     std::function<bool(const std::string &)> fitCheck;
     QLabel *fitWarning;
+    bool skipped;
 
     void updateFitWarning();
 };
